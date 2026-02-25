@@ -121,7 +121,7 @@ class BitVectorView {
 
   // `BitVectorView` wrapper class for iteration across indexes of set bits.
   class IndexContainerImpl;
-  using IndexContainer = BitVectorView<const StorageType>::IndexContainerImpl;
+  using IndexContainer = typename BitVectorView<const StorageType>::IndexContainerImpl;
 
   IndexContainer Indexes() const;
 

@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include <cstdint>
+#include <limits>
 #include <string>
 
 #include "android-base/logging.h"

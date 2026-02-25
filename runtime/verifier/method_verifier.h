@@ -333,9 +333,14 @@ class MethodVerifier {
   // The types of any error that occurs and associated error messages.
   using MessageOStream =
       std::basic_ostringstream<char, std::char_traits<char>, ArenaAllocatorAdapter<char>>;
+  using MessageString =
+      std::basic_string<char, std::char_traits<char>, ArenaAllocatorAdapter<char>>;
   struct VerifyErrorAndMessage {
-    VerifyErrorAndMessage(VerifyError e, const std::string& location, ArenaAllocatorAdapter<char> a)
-        : error(e), message(location, std::ios_base::ate, a) {}
+    VerifyErrorAndMessage(VerifyError e, const std::string& location,
+                          ArenaAllocatorAdapter<char> a)
+        : error(e),
+          message(MessageString(location.begin(), location.end(), a),
+                  std::ios_base::ate) {}
     VerifyError error;
     MessageOStream message;
   };

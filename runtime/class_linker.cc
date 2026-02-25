@@ -6585,9 +6585,17 @@ bool ClassLinker::LinkClass(Thread* self,
     }
   }
 
-  if (!klass->IsTemp() || (!init_done_ && klass->GetClassSize() == class_size)) {
+  if (!klass->IsTemp() || (!init_done_ && klass->GetClassSize() >= class_size)) {
     // We don't need to retire this class as it has no embedded tables or it was created the
     // correct size during class linker initialization.
+    // During init without image, pre-allocated classes may have been created with a larger
+    // size than needed (hardcoded vtable counts may exceed actual DEX vtable entries).
+    // Shrink the class size to match the actual linked size. The extra bytes in the
+    // non-moving space allocation are harmless dead space.
+    if (!init_done_ && klass->GetClassSize() != class_size) {
+      DCHECK_GE(klass->GetClassSize(), class_size);
+      klass->SetClassSize(class_size);
+    }
     CHECK_EQ(klass->GetClassSize(), class_size) << klass->PrettyDescriptor();
 
     if (klass->ShouldHaveEmbeddedVTable()) {

@@ -28,6 +28,17 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+// Newer kernel constants not present in older toolchain headers (e.g., OHOS SDK).
+#ifndef MREMAP_DONTUNMAP
+#define MREMAP_DONTUNMAP 4
+#endif
+#ifndef UFFD_FEATURE_MINOR_SHMEM
+#define UFFD_FEATURE_MINOR_SHMEM (1 << 10)
+#endif
+#ifndef UFFD_USER_MODE_ONLY
+#define UFFD_USER_MODE_ONLY 1
+#endif
+
 #include <fstream>
 #include <numeric>
 #include <string>

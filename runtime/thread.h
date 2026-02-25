@@ -2467,7 +2467,7 @@ class EXPORT Thread {
       GUARDED_BY(Locks::custom_tls_lock_);
 
 #if !defined(__BIONIC__)
-#if !defined(ANDROID_HOST_MUSL)
+#if !defined(ANDROID_HOST_MUSL) && !defined(ART_DLOPEN_LIBART)
     __attribute__((tls_model("initial-exec")))
 #endif
   static thread_local Thread* self_tls_;

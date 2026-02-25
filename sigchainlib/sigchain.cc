@@ -134,6 +134,8 @@ template <typename T>
 static void lookup_libc_symbol(T* output, T wrapper, const char* name) {
 #if defined(__BIONIC__)
   constexpr const char* libc_name = "libc.so";
+#elif defined(__OHOS__)
+  constexpr const char* libc_name = "libc.so";
 #elif defined(__GLIBC__)
 #if __GNU_LIBRARY__ != 6
 #error unsupported glibc version

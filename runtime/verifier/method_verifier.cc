@@ -199,8 +199,13 @@ class MethodVerifierImpl : public ::art::verifier::MethodVerifier {
   // Adds the given string to the beginning of the last failure message.
   void PrependToLastFailMessage(std::string prepend) {
     MessageOStream* last_fail_message = &LastFailureMessageStream();
-    prepend += last_fail_message->view();
-    last_fail_message->str(std::move(prepend));
+    auto old_str = last_fail_message->str();
+    // Reset with an empty string that has the same allocator, then rewrite.
+    auto alloc = old_str.get_allocator();
+    MessageString empty(alloc);
+    last_fail_message->str(empty);
+    *last_fail_message << prepend;
+    *last_fail_message << old_str;
   }
 
   // Return the last failure message stream for appending.
@@ -1361,7 +1366,7 @@ class MethodVerifierImpl : public ::art::verifier::MethodVerifier {
   // Dump the failures encountered by the verifier.
   std::ostream& DumpFailures(std::ostream& os) {
     for (const VerifyErrorAndMessage& veam : failures_) {
-        os << veam.message.view() << "\n";
+        os << veam.message.str() << "\n";
     }
     return os;
   }
@@ -2611,7 +2616,7 @@ bool MethodVerifier<kVerifierDebug>::CodeFlowVerifyMethod() {
       if (register_line != nullptr) {
         if (work_line_->CompareLine(register_line) != 0) {
           Dump(LOG_STREAM(FATAL_WITHOUT_ABORT));
-          LOG(FATAL_WITHOUT_ABORT) << InfoMessages().view();
+          LOG(FATAL_WITHOUT_ABORT) << InfoMessages().str();
           LOG(FATAL) << "work_line diverged in " << dex_file_->PrettyMethod(dex_method_idx_)
                      << "@" << reinterpret_cast<void*>(work_insn_idx_) << "\n"
                      << " work_line=" << work_line_->Dump(this) << "\n"
@@ -2636,7 +2641,7 @@ bool MethodVerifier<kVerifierDebug>::CodeFlowVerifyMethod() {
         if (failures_.back().error != VERIFY_ERROR_BAD_CLASS_HARD) {
           LOG(ERROR) << "Pending failures:";
           for (const VerifyErrorAndMessage& veam : failures_) {
-            LOG(ERROR) << veam.error << " " << veam.message.view();
+            LOG(ERROR) << veam.error << " " << veam.message.str();
           }
           LOG(FATAL) << "Pending hard failure, but last failure not hard.";
         }
@@ -2702,7 +2707,7 @@ bool MethodVerifier<kVerifierDebug>::CodeFlowVerifyMethod() {
     // To dump the state of the verify after a method, do something like:
     // if (dex_file_->PrettyMethod(dex_method_idx_) ==
     //     "boolean java.lang.String.equals(java.lang.Object)") {
-    //   LOG(INFO) << InfoMessages().view();
+    //   LOG(INFO) << InfoMessages().str();
     // }
   }
   return true;
@@ -3766,8 +3771,13 @@ bool MethodVerifier<kVerifierDebug>::CodeFlowVerifyInstruction(uint32_t* start_g
       ArtMethod* called_method = VerifyInvocationArgs(inst, METHOD_POLYMORPHIC, is_range);
       if (called_method == nullptr) {
         // Convert potential soft failures in VerifyInvocationArgs() to hard errors.
-        std::string_view message = failures_.empty() ? "invoke-polymorphic verification failure."
-                                                     : failures_.back().message.view();
+        std::string message;
+        if (failures_.empty()) {
+          message = "invoke-polymorphic verification failure.";
+        } else {
+          auto msg = failures_.back().message.str();
+          message.assign(msg.data(), msg.size());
+        }
         // Note: Adding another failure to `failures_` does not invalidate the view of
         // the previous message (if any) -  the list node holding it is not even moved.
         Fail(VERIFY_ERROR_BAD_CLASS_HARD) << message;
@@ -5629,7 +5639,7 @@ MethodVerifier::FailureData MethodVerifier::VerifyMethod(Thread* self,
             << reg_types->GetDexFile()->PrettyMethod(method_idx) << "\n");
       }
       if (kVerifierDebug) {
-        LOG(INFO) << verifier.InfoMessages().view();
+        LOG(INFO) << verifier.InfoMessages().str();
         verifier.Dump(LOG_STREAM(INFO));
       }
       if (CanCompilerHandleVerificationFailure(verifier.encountered_failure_types_)) {
@@ -5674,22 +5684,25 @@ MethodVerifier::FailureData MethodVerifier::VerifyMethod(Thread* self,
     }
     if (hard_failure_msg != nullptr) {
       CHECK(!verifier.failures_.empty());
-      *hard_failure_msg = verifier.failures_.back().message.view();
+      {
+        auto msg = verifier.failures_.back().message.str();
+        hard_failure_msg->assign(msg.data(), msg.size());
+      }
     }
     result.kind = FailureKind::kHardFailure;
 
     if (kVerifierDebug || VLOG_IS_ON(verifier)) {
-      LOG(ERROR) << verifier.InfoMessages().view();
+      LOG(ERROR) << verifier.InfoMessages().str();
       verifier.Dump(LOG_STREAM(ERROR));
     }
     // Under verifier-debug, dump the complete log into the error message.
     if (kVerifierDebug && hard_failure_msg != nullptr) {
       hard_failure_msg->append("\n");
-      hard_failure_msg->append(verifier.InfoMessages().view());
+      hard_failure_msg->append(verifier.InfoMessages().str());
       hard_failure_msg->append("\n");
       std::ostringstream oss;
       verifier.Dump(oss);
-      hard_failure_msg->append(oss.view());
+      hard_failure_msg->append(oss.str());
     }
   }
   if (kTimeVerifyMethod) {
@@ -5735,7 +5748,7 @@ MethodVerifier* MethodVerifier::CalculateVerificationInfo(
   verifier->Verify();
   if (VLOG_IS_ON(verifier)) {
     verifier->DumpFailures(VLOG_STREAM(verifier));
-    VLOG(verifier) << verifier->InfoMessages().view();
+    VLOG(verifier) << verifier->InfoMessages().str();
     verifier->Dump(VLOG_STREAM(verifier));
   }
   if (verifier->flags_.have_pending_hard_failure_) {
@@ -5774,7 +5787,7 @@ void MethodVerifier::VerifyMethodAndDump(Thread* self,
       api_level);
   verifier.Verify();
   verifier.DumpFailures(vios->Stream());
-  vios->Stream() << verifier.InfoMessages().view();
+  vios->Stream() << verifier.InfoMessages().str();
   // Only dump if no hard failures. Otherwise the verifier may be not fully initialized
   // and querying any info is dangerous/can abort.
   if (!verifier.flags_.have_pending_hard_failure_) {

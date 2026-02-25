@@ -17,7 +17,9 @@
 #include "elf_writer_quick.h"
 
 #include <memory>
+#ifndef ART_NO_OPENSSL
 #include <openssl/sha.h>
+#endif
 
 #include <android-base/logging.h>
 
@@ -307,6 +309,11 @@ bool ElfWriterQuick<ElfTypes>::End() {
 template <typename ElfTypes>
 void ElfWriterQuick<ElfTypes>::ComputeFileBuildId(
     uint8_t (*build_id)[ElfBuilder<ElfTypes>::kBuildIdLen]) {
+#ifdef ART_NO_OPENSSL
+  // Without OpenSSL, zero-fill the build ID. The build ID is optional metadata
+  // and not required for correct execution.
+  memset(*build_id, 0, ElfBuilder<ElfTypes>::kBuildIdLen);
+#else
   constexpr int kBufSize = 8192;
   std::vector<char> buffer(kBufSize);
   int64_t offset = 0;
@@ -323,6 +330,7 @@ void ElfWriterQuick<ElfTypes>::ComputeFileBuildId(
     offset += bytes_read;
   }
   SHA1_Final(*build_id, &ctx);
+#endif
 }
 
 template <typename ElfTypes>

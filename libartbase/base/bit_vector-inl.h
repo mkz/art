@@ -175,7 +175,7 @@ class BitVectorView<StorageType>::IndexContainerImpl {
 };
 
 template <typename StorageType>
-BitVectorView<StorageType>::IndexContainer BitVectorView<StorageType>::Indexes() const {
+typename BitVectorView<StorageType>::IndexContainer BitVectorView<StorageType>::Indexes() const {
   return BitVectorView<StorageType>::IndexContainer(*this);
 }
 
